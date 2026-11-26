@@ -83,22 +83,22 @@ export default function AuthPage({ onLoginSuccess }) {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#24b47e] flex flex-col justify-between font-sans text-white select-none overflow-x-hidden">
+    <div className="min-h-dvh lg:h-dvh w-full bg-[#24b47e] flex flex-col justify-between font-sans text-white select-none overflow-x-hidden lg:overflow-hidden">
       {/* BARRA SUPERIOR */}
-      <header className="w-full px-10 pt-6 pb-2 flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <header className="w-full px-4 sm:px-8 lg:px-10 pt-3 sm:pt-4 pb-1 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3 sm:gap-4">
           <img
             src={logoLayra}
             alt="Layra Logo"
-            className="w-12 h-12 object-contain"
+            className="w-9 h-9 sm:w-11 sm:h-11 object-contain"
           />
-          <div className="h-9 w-[3px] bg-white rounded-full" />
-          <span className="text-3xl font-bold tracking-wide text-white">
+          <div className="h-7 sm:h-8 w-[3px] bg-white rounded-full" />
+          <span className="text-2xl sm:text-3xl font-bold tracking-wide text-white">
             Layra
           </span>
         </div>
 
-        {/* Ícono de engranaje superior derecho */}
+        {/* Ícono de engranaje superior derecho con paleta oscura */}
         <button
           type="button"
           title="Configuración y Seguridad"
@@ -107,10 +107,10 @@ export default function AuthPage({ onLoginSuccess }) {
               'Aviso de Seguridad: Por protocolos del proyecto, utiliza credenciales ficticias de prueba.'
             )
           }
-          className="text-white/90 hover:text-white hover:rotate-45 transition-transform duration-300 cursor-pointer"
+          className="w-10 h-10 rounded-xl bg-[#0E161E]/90 hover:bg-[#0E161E] border border-slate-700/80 text-slate-200 hover:text-[#24b47e] flex items-center justify-center shadow-md transition-all duration-300 group cursor-pointer"
         >
           <svg
-            className="w-9 h-9"
+            className="w-5 h-5 sm:w-6 sm:h-6 group-hover:rotate-45 transition-transform duration-300"
             fill="none"
             stroke="currentColor"
             strokeWidth="2.2"
@@ -130,15 +130,15 @@ export default function AuthPage({ onLoginSuccess }) {
         </button>
       </header>
 
-      {/* CONTENEDOR PRINCIPAL EXPANDIDO */}
-      <main className="flex-grow flex items-center justify-center px-8 lg:px-14 py-6">
-        <div className="w-full max-w-[1400px] min-h-[620px] grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+      {/* CONTENEDOR PRINCIPAL AJUSTADO AL VIEWPORT */}
+      <main className="flex-1 min-h-0 flex items-center justify-center px-4 sm:px-8 lg:px-12 py-2 sm:py-3">
+        <div className="w-full max-w-[1360px] h-full max-h-[680px] grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-stretch">
           {/* TARJETA IZQUIERDA: FORMULARIO (5 columnas) */}
-          <div className="lg:col-span-5 border-[3px] border-white/90 rounded-[40px] px-10 py-8 flex flex-col items-center justify-center bg-white/5 backdrop-blur-xs shadow-xl">
+          <div className="lg:col-span-5 min-h-0 border-[2px] sm:border-[3px] border-white/90 rounded-3xl lg:rounded-[36px] px-5 sm:px-8 py-4 sm:py-5 flex flex-col items-center justify-center bg-white/10 backdrop-blur-xs shadow-xl overflow-y-auto">
             {/* Ícono lineal de perfil + caja de contraseña */}
-            <div className="mb-6 flex flex-col items-center">
+            <div className="mb-2 sm:mb-3 flex flex-col items-center shrink-0">
               <svg
-                className="w-24 h-24 text-white"
+                className="w-14 h-14 sm:w-16 sm:h-16 lg:w-[72px] lg:h-[72px] text-white"
                 viewBox="0 0 100 100"
                 fill="none"
                 stroke="currentColor"
@@ -158,75 +158,78 @@ export default function AuthPage({ onLoginSuccess }) {
             </div>
 
             {error && (
-              <div className="w-full mb-4 py-2 px-4 rounded-full bg-red-500/90 text-white text-xs text-center font-medium shadow-md">
+              <div className="w-full max-w-sm mb-2.5 py-1.5 px-3.5 rounded-xl bg-[#0E161E] border border-red-500/70 text-red-300 text-xs text-center font-medium shadow-md shrink-0">
                 {error}
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4">
+            <form
+              onSubmit={handleSubmit}
+              className="w-full max-w-sm space-y-2.5 sm:space-y-3"
+            >
               {isRegistering && (
                 <div>
-                  <label className="block text-sm font-bold text-white mb-1.5 pl-2">
+                  <label className="block text-xs sm:text-sm font-bold text-white mb-1 pl-2">
                     Nombre completo
                   </label>
-                  <div className="p-[3px] rounded-full border-2 border-white">
+                  <div className="p-[2px] rounded-full border-2 border-white">
                     <input
                       type="text"
                       maxLength={80}
                       placeholder="Ej. Walter Hartwell White"
                       value={nombre}
                       onChange={(e) => setNombre(e.target.value)}
-                      className="w-full px-5 py-2.5 rounded-full bg-white/15 text-white placeholder-white/70 text-sm focus:outline-none focus:bg-white/25 transition-colors"
+                      className="w-full px-4 py-1.5 sm:py-2 rounded-full bg-white/15 text-white placeholder-white/70 text-sm focus:outline-none focus:bg-white/25 transition-colors"
                     />
                   </div>
                 </div>
               )}
 
               <div>
-                <label className="block text-sm font-bold text-white mb-1.5 pl-2">
+                <label className="block text-xs sm:text-sm font-bold text-white mb-1 pl-2">
                   Usuario
                 </label>
-                <div className="p-[3px] rounded-full border-2 border-white">
+                <div className="p-[2px] rounded-full border-2 border-white">
                   <input
                     type="text"
                     maxLength={40}
                     placeholder="••••••••••••••••••••••••"
                     value={usuario}
                     onChange={(e) => setUsuario(e.target.value)}
-                    className="w-full px-5 py-2.5 rounded-full bg-white/15 text-white placeholder-white/80 text-sm focus:outline-none focus:bg-white/25 transition-colors"
+                    className="w-full px-4 py-1.5 sm:py-2 rounded-full bg-white/15 text-white placeholder-white/80 text-sm focus:outline-none focus:bg-white/25 transition-colors"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-white mb-1.5 pl-2">
+                <label className="block text-xs sm:text-sm font-bold text-white mb-1 pl-2">
                   Contraseña
                 </label>
-                <div className="p-[3px] rounded-full border-2 border-white">
+                <div className="p-[2px] rounded-full border-2 border-white">
                   <input
                     type="password"
                     maxLength={60}
                     placeholder="••••••••••••••••••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-5 py-2.5 rounded-full bg-white/15 text-white placeholder-white/80 text-sm focus:outline-none focus:bg-white/25 transition-colors"
+                    className="w-full px-4 py-1.5 sm:py-2 rounded-full bg-white/15 text-white placeholder-white/80 text-sm focus:outline-none focus:bg-white/25 transition-colors"
                   />
                 </div>
               </div>
 
               {isRegistering && (
                 <div>
-                  <label className="block text-sm font-bold text-white mb-1.5 pl-2">
+                  <label className="block text-xs sm:text-sm font-bold text-white mb-1 pl-2">
                     Tipo de cuenta
                   </label>
-                  <div className="p-[3px] rounded-full border-2 border-white grid grid-cols-2 gap-1 bg-white/10">
+                  <div className="p-1 rounded-full border-2 border-slate-700/80 grid grid-cols-2 gap-1 bg-[#0E161E]/95 shadow-inner">
                     <button
                       type="button"
                       onClick={() => setRol('ciudadano')}
-                      className={`py-2 px-3 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                      className={`py-1.5 px-3 rounded-full text-xs font-bold transition-all cursor-pointer ${
                         rol === 'ciudadano'
-                          ? 'bg-white text-[#177a55] shadow-md'
-                          : 'text-white hover:bg-white/15'
+                          ? 'bg-[#24b47e] text-slate-950 shadow-md'
+                          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                       }`}
                     >
                       Ciudadano
@@ -234,10 +237,10 @@ export default function AuthPage({ onLoginSuccess }) {
                     <button
                       type="button"
                       onClick={() => setRol('negocio')}
-                      className={`py-2 px-3 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                      className={`py-1.5 px-3 rounded-full text-xs font-bold transition-all cursor-pointer ${
                         rol === 'negocio'
-                          ? 'bg-white text-[#177a55] shadow-md'
-                          : 'text-white hover:bg-white/15'
+                          ? 'bg-[#24b47e] text-slate-950 shadow-md'
+                          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                       }`}
                     >
                       Dueño de Negocio
@@ -246,12 +249,12 @@ export default function AuthPage({ onLoginSuccess }) {
                 </div>
               )}
 
-              {/* Botón escalado y estilizado */}
-              <div className="pt-3 flex justify-center">
+              {/* Botón principal con paleta oscura */}
+              <div className="pt-2 flex justify-center">
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-64 py-3 px-8 rounded-full border-2 border-white bg-gradient-to-b from-white/30 to-white/75 hover:from-white/45 hover:to-white disabled:opacity-60 text-white hover:text-[#177a55] font-bold text-base tracking-wide shadow-lg transition-all transform active:scale-95 cursor-pointer"
+                  className="w-full sm:w-64 py-2.5 px-6 rounded-full border border-slate-700/80 bg-[#0E161E] hover:bg-slate-900 disabled:opacity-60 text-white hover:text-[#24b47e] font-bold text-sm sm:text-base tracking-wide shadow-xl transition-all transform active:scale-95 cursor-pointer"
                 >
                   {isSubmitting
                     ? 'Conectando...'
@@ -262,24 +265,24 @@ export default function AuthPage({ onLoginSuccess }) {
               </div>
             </form>
 
-            <p className="mt-5 text-sm font-semibold text-white">
-              {isRegistering ? '¿Ya tienes cuenta?' : '¿Eres nuevo?'}{' '}
+            <p className="mt-3 sm:mt-4 text-xs sm:text-sm font-semibold text-white flex items-center justify-center gap-1.5 shrink-0">
+              <span>{isRegistering ? '¿Ya tienes cuenta?' : '¿Eres nuevo?'}</span>
               <button
                 type="button"
                 onClick={() => {
                   setIsRegistering(!isRegistering);
                   setError('');
                 }}
-                className="underline hover:text-white/80 ml-1 cursor-pointer"
+                className="px-3 py-1 rounded-full bg-[#0E161E]/85 hover:bg-[#0E161E] border border-slate-700/70 text-[#24b47e] text-xs font-bold transition-colors cursor-pointer"
               >
                 {isRegistering ? 'Inicia Sesion' : 'Registrate'}
               </button>
             </p>
           </div>
 
-          {/* TARJETA DERECHA: BANNER DINÁMICO (banner1 para Login, banner2 para Registro) */}
-          <div className="lg:col-span-7 border-[3px] border-white/90 rounded-[40px] p-6 flex items-center justify-center bg-white/5 shadow-xl">
-            <div className="w-full h-full rounded-3xl overflow-hidden shadow-2xl bg-white flex items-center justify-center">
+          {/* TARJETA DERECHA: BANNER DINÁMICO (7 columnas) */}
+          <div className="lg:col-span-7 min-h-[210px] sm:min-h-[260px] lg:min-h-0 border-[2px] sm:border-[3px] border-white/90 rounded-3xl lg:rounded-[36px] p-3 sm:p-4 lg:p-5 flex items-center justify-center bg-white/10 shadow-xl overflow-hidden">
+            <div className="w-full h-full rounded-2xl lg:rounded-3xl overflow-hidden shadow-2xl bg-[#0E161E] flex items-center justify-center">
               <img
                 src={isRegistering ? bannerRegistro : bannerLayra}
                 alt={
@@ -295,8 +298,8 @@ export default function AuthPage({ onLoginSuccess }) {
       </main>
 
       {/* PIE DE PÁGINA */}
-      <footer className="w-full border-t-[2px] border-white/90 py-3 px-4 text-center bg-[#1f9e6e]/40">
-        <p className="text-xs text-white font-bold mt-0.5">
+      <footer className="w-full border-t-[2px] border-white/90 py-2 px-4 text-center bg-[#1f9e6e]/40 shrink-0">
+        <p className="text-[11px] sm:text-xs text-white font-bold">
           © 2026 Layra System. Todos los derechos reservados. · Developed by Los
           Cesarines 2 Team
         </p>
