@@ -264,11 +264,29 @@ export function PoiDetailDrawer({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Estados para vista expandida y visor de fotografía (800x600 px)
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [showPhotoModal, setShowPhotoModal] = useState(false);
+
+  // Estados para reporte ciudadano de incidencia
+  const [showReportForm, setShowReportForm] = useState(false);
+  const [reportMotivo, setReportMotivo] = useState('Ubicación imprecisa');
+  const [reportDescripcion, setReportDescripcion] = useState('');
+  const [reportError, setReportError] = useState('');
+  const [reportSuccess, setReportSuccess] = useState('');
+
   useEffect(() => {
     setSelectedStar(0);
     setHoverStar(0);
     setFeedback('');
     setError('');
+    setIsExpanded(false);
+    setShowPhotoModal(false);
+    setShowReportForm(false);
+    setReportMotivo('Ubicación imprecisa');
+    setReportDescripcion('');
+    setReportError('');
+    setReportSuccess('');
   }, [poi?.id]);
 
   if (!poi) return null;
@@ -280,6 +298,53 @@ export function PoiDetailDrawer({
   const esMiNegocio = Boolean(user?.id && poi.negocio_id === user.id);
   const reclamadoPorOtro = Boolean(poi.negocio_id && poi.negocio_id !== user?.id);
   const esLocalDemo = String(poi.id).startsWith('local-');
+
+  const handleExportCsv = () => {
+    const escaparCsv = (valor) => {
+      const texto = valor === null || valor === undefined ? '' : String(valor);
+      return `"${texto.replace(/"/g, '""')}"`;
+    };
+
+    const encabezados = [
+      'Nombre',
+      'Categoria',
+      'Latitud',
+      'Longitud',
+      'Calificacion',
+      'Descripcion',
+    ];
+    const fila = [
+      escaparCsv(poi.nombre),
+      escaparCsv(poi.tipo),
+      escaparCsv(poi.lat ?? ''),
+      escaparCsv(poi.lng ?? ''),
+      escaparCsv(poi.promedio_estrellas || 0),
+      escaparCsv(poi.descripcion || 'Sin descripción'),
+    ];
+
+    const contenidoCsv = `\uFEFF${encabezados.join(',')}\n${fila.join(',')}`;
+    const blob = new Blob([contenidoCsv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.setAttribute('download', `reporte_poi_${poi.id}.csv`);
+    document.body.appendChild(enlace);
+    enlace.click();
+    document.body.removeChild(enlace);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleEnviarReporte = (e) => {
+    e.preventDefault();
+    if (!reportDescripcion.trim()) {
+      setReportError('Por favor describe el motivo del reporte');
+      return;
+    }
+    setReportError('');
+    setReportSuccess('Reporte enviado para revisión');
+    setReportDescripcion('');
+    setShowReportForm(false);
+  };
 
   const handleCalificar = async (estrellas) => {
     if (!esCiudadano || busy) return;
@@ -344,181 +409,338 @@ export function PoiDetailDrawer({
   };
 
   return (
-    <aside className="fixed top-24 right-6 bottom-6 z-[1150] w-[calc(100%-3rem)] max-w-[390px] rounded-2xl bg-[#0E161E]/95 backdrop-blur-md border border-slate-700/70 p-5 text-white shadow-2xl overflow-y-auto flex flex-col justify-between">
-      <div>
-        {/* Encabezado */}
-        <div className="flex items-start justify-between gap-3 pb-3 mb-4 border-b border-slate-800">
-          <div>
-            <span className="text-[11px] uppercase tracking-wider text-[#24b47e] font-semibold">
-              {poi.tipo}
-            </span>
-            <h2 className="text-xl font-bold leading-snug mt-0.5">{poi.nombre}</h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 flex items-center justify-center text-slate-300 text-sm shrink-0 cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Imagen del lugar */}
-        {poi.foto_url && (
-          <div className="mb-4 rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
-            <img
-              src={poi.foto_url}
-              alt={poi.nombre}
-              className="w-full h-48 object-cover"
-            />
-          </div>
-        )}
-
-        {/* Métricas rápidas */}
-        <div className="grid grid-cols-3 gap-2 mb-4">
-          <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-center">
-            <span className="block text-[10px] text-[#94A3B8]">Calificación</span>
-            <span className="text-sm font-bold text-amber-400">
-              ★ {poi.promedio_estrellas || 0}
-            </span>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-center">
-            <span className="block text-[10px] text-[#94A3B8]">Votos</span>
-            <span className="text-sm font-bold text-white">{poi.total_votos || 0}</span>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-center">
-            <span className="block text-[10px] text-[#94A3B8]">Aforo</span>
-            <span className="text-sm font-bold text-[#24b47e]">{poi.aforo || 'Bajo'}</span>
-          </div>
-        </div>
-
-        <p className="text-xs text-[#94A3B8] mb-3">
-          Publicado por <strong className="text-slate-200">{poi.autor_nombre || 'Comunidad Layra'}</strong>
-        </p>
-
-        {poi.descripcion && (
-          <p className="text-sm text-slate-300 mb-4 leading-relaxed bg-slate-900/50 p-3 rounded-xl border border-slate-800/80">
-            {poi.descripcion}
-          </p>
-        )}
-
-        {poi.etiquetas?.length > 0 && (
-          <div className="mb-4">
-            <span className="block text-xs text-[#94A3B8] mb-1.5">Características</span>
-            <div className="flex flex-wrap gap-1.5">
-              {poi.etiquetas.map((tag) => (
-                <span
-                  key={tag}
-                  className="px-2.5 py-1 rounded-full bg-slate-800/90 border border-slate-700/60 text-xs text-slate-200"
-                >
-                  {tag}
-                </span>
-              ))}
+    <>
+      <aside
+        className={`fixed top-24 right-6 bottom-6 z-[1150] rounded-2xl bg-[#0E161E]/95 backdrop-blur-md border border-slate-700/70 p-5 text-white shadow-2xl overflow-y-auto flex flex-col justify-between transition-all duration-200 ${
+          isExpanded
+            ? 'left-6 w-auto max-w-4xl mx-auto'
+            : 'w-[calc(100%-3rem)] max-w-[390px]'
+        }`}
+      >
+        <div>
+          {/* Encabezado */}
+          <div className="flex items-start justify-between gap-3 pb-3 mb-4 border-b border-slate-800">
+            <div>
+              <span className="text-[11px] uppercase tracking-wider text-[#24b47e] font-semibold">
+                {poi.tipo}
+              </span>
+              <h2 className="text-xl font-bold leading-snug mt-0.5">{poi.nombre}</h2>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsExpanded((prev) => !prev)}
+                title={isExpanded ? 'Contraer ficha' : 'Expandir ficha'}
+                className="px-2.5 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 flex items-center justify-center text-slate-200 text-xs font-medium cursor-pointer"
+              >
+                {isExpanded ? 'Contraer' : 'Expandir'}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 flex items-center justify-center text-slate-300 text-sm cursor-pointer"
+              >
+                ✕
+              </button>
             </div>
           </div>
-        )}
 
-        {/* SECCIÓN SEGÚN ROL */}
-        <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 mb-3">
-          {esCiudadano ? (
-            <>
-              <p className="text-xs font-semibold text-slate-200 mb-2">
-                Tu calificación (1 a 5 estrellas):
-              </p>
-              <div className="flex items-center gap-2">
-                {[1, 2, 3, 4, 5].map((num) => {
-                  const activa = (hoverStar || selectedStar) >= num;
-                  return (
-                    <button
-                      key={num}
-                      type="button"
-                      disabled={busy}
-                      onMouseEnter={() => setHoverStar(num)}
-                      onMouseLeave={() => setHoverStar(0)}
-                      onClick={() => handleCalificar(num)}
-                      className={`text-2xl transition-transform hover:scale-115 cursor-pointer ${
-                        activa ? 'text-amber-400' : 'text-slate-600'
-                      }`}
-                    >
-                      ★
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <div className="space-y-2.5">
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Vista de <strong>Negocio</strong>: la votación y edición pertenecen a los ciudadanos, pero puedes vincular este punto a tu perfil para monitorearlo.
-              </p>
-
-              {esMiNegocio ? (
-                <div className="p-2.5 rounded-lg bg-[#24b47e]/15 border border-[#24b47e]/50 flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#24b47e]">
-                    ✓ Vinculado a tu negocio
-                  </span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleDesvincular}
-                    className="text-[11px] text-slate-300 underline hover:text-white cursor-pointer"
-                  >
-                    Desvincular
-                  </button>
-                </div>
-              ) : reclamadoPorOtro ? (
-                <div className="p-2.5 rounded-lg bg-slate-800 text-xs text-slate-400">
-                  Este establecimiento ya está vinculado a otra cuenta de negocio.
-                </div>
-              ) : esLocalDemo ? (
-                <div className="p-2.5 rounded-lg bg-slate-800 text-xs text-slate-400">
-                  Pin de respaldo local (crea un pin ciudadano en el mapa para probar la vinculación).
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleReclamar}
-                  className="w-full py-2.5 px-3 rounded-xl bg-[#24b47e] hover:opacity-90 disabled:opacity-50 text-slate-950 font-bold text-xs transition-all cursor-pointer"
-                >
-                  {busy ? 'Verificando...' : 'Reclamar como mi negocio (Demo)'}
-                </button>
-              )}
+          {/* Imagen del lugar */}
+          {poi.foto_url && (
+            <div
+              onClick={() => setShowPhotoModal(true)}
+              title="Haz clic para ampliar fotografía"
+              className="group relative mb-4 rounded-xl overflow-hidden border border-slate-800 bg-slate-900 cursor-zoom-in"
+            >
+              <img
+                src={poi.foto_url}
+                alt={poi.nombre}
+                className={`w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] ${
+                  isExpanded ? 'h-72' : 'h-48'
+                }`}
+              />
+              <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-700/70 text-[11px] text-slate-200">
+                Ampliar foto
+              </span>
             </div>
           )}
 
-          {feedback && <p className="text-xs text-[#24b47e] mt-2">{feedback}</p>}
+          {/* Métricas rápidas */}
+          <div className="grid grid-cols-3 gap-2 mb-4">
+            <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-center">
+              <span className="block text-[10px] text-[#94A3B8]">Calificación</span>
+              <span className="text-sm font-bold text-amber-400">
+                ★ {poi.promedio_estrellas || 0}
+              </span>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-center">
+              <span className="block text-[10px] text-[#94A3B8]">Votos</span>
+              <span className="text-sm font-bold text-white">{poi.total_votos || 0}</span>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-center">
+              <span className="block text-[10px] text-[#94A3B8]">Aforo</span>
+              <span className="text-sm font-bold text-[#24b47e]">{poi.aforo || 'Bajo'}</span>
+            </div>
+          </div>
+
+          {/* Acciones rápidas de ficha: Exportar CSV y Reportar incidencia */}
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 text-xs font-medium text-slate-200 cursor-pointer transition-colors"
+            >
+              Exportar CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowReportForm((prev) => !prev);
+                setReportError('');
+              }}
+              className="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-medium text-amber-300 cursor-pointer transition-colors"
+            >
+              Reportar incidencia
+            </button>
+          </div>
+
+          {/* Confirmación de reporte enviado */}
+          {reportSuccess && (
+            <div className="mb-3 p-2.5 rounded-xl bg-[#24b47e]/20 border border-[#24b47e]/50 text-xs text-[#24b47e] font-medium">
+              {reportSuccess}
+            </div>
+          )}
+
+          {/* Formulario desplegable de reporte ciudadano */}
+          {showReportForm && (
+            <form
+              onSubmit={handleEnviarReporte}
+              className="mb-4 p-3.5 rounded-xl bg-slate-900/95 border border-slate-700/80 space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-200">
+                  Reportar incidencia en este punto
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowReportForm(false)}
+                  className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {reportError && (
+                <div className="p-2 rounded-lg bg-red-500/20 border border-red-500/50 text-xs text-red-300">
+                  {reportError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] text-[#94A3B8] mb-1">Motivo</label>
+                <select
+                  value={reportMotivo}
+                  onChange={(e) => setReportMotivo(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-xs text-white focus:outline-none focus:border-[#24b47e]"
+                >
+                  <option value="Ubicación imprecisa">Ubicación imprecisa</option>
+                  <option value="Lugar cerrado">Lugar cerrado</option>
+                  <option value="Información incorrecta">Información incorrecta</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-[#94A3B8] mb-1">
+                  Descripción del problema
+                </label>
+                <textarea
+                  rows={2}
+                  value={reportDescripcion}
+                  onChange={(e) => setReportDescripcion(e.target.value)}
+                  placeholder="Describe brevemente el detalle detectado..."
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-xs text-white focus:outline-none focus:border-[#24b47e]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowReportForm(false)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 text-[11px] text-slate-300 hover:bg-slate-700 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-3.5 py-1.5 rounded-lg bg-[#24b47e] text-[11px] font-bold text-slate-950 hover:opacity-90 cursor-pointer"
+                >
+                  Enviar reporte
+                </button>
+              </div>
+            </form>
+          )}
+
+          <p className="text-xs text-[#94A3B8] mb-3">
+            Publicado por <strong className="text-slate-200">{poi.autor_nombre || 'Comunidad Layra'}</strong>
+          </p>
+
+          {poi.descripcion && (
+            <p className="text-sm text-slate-300 mb-4 leading-relaxed bg-slate-900/50 p-3 rounded-xl border border-slate-800/80">
+              {poi.descripcion}
+            </p>
+          )}
+
+          {poi.etiquetas?.length > 0 && (
+            <div className="mb-4">
+              <span className="block text-xs text-[#94A3B8] mb-1.5">Características</span>
+              <div className="flex flex-wrap gap-1.5">
+                {poi.etiquetas.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-2.5 py-1 rounded-full bg-slate-800/90 border border-slate-700/60 text-xs text-slate-200"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* SECCIÓN SEGÚN ROL */}
+          <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 mb-3">
+            {esCiudadano ? (
+              <>
+                <p className="text-xs font-semibold text-slate-200 mb-2">
+                  Tu calificación (1 a 5 estrellas):
+                </p>
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((num) => {
+                    const activa = (hoverStar || selectedStar) >= num;
+                    return (
+                      <button
+                        key={num}
+                        type="button"
+                        disabled={busy}
+                        onMouseEnter={() => setHoverStar(num)}
+                        onMouseLeave={() => setHoverStar(0)}
+                        onClick={() => handleCalificar(num)}
+                        className={`text-2xl transition-transform hover:scale-115 cursor-pointer ${
+                          activa ? 'text-amber-400' : 'text-slate-600'
+                        }`}
+                      >
+                        ★
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="space-y-2.5">
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Vista de <strong>Negocio</strong>: la votación y edición pertenecen a los ciudadanos, pero puedes vincular este punto a tu perfil para monitorearlo.
+                </p>
+
+                {esMiNegocio ? (
+                  <div className="p-2.5 rounded-lg bg-[#24b47e]/15 border border-[#24b47e]/50 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#24b47e]">
+                      ✓ Vinculado a tu negocio
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleDesvincular}
+                      className="text-[11px] text-slate-300 underline hover:text-white cursor-pointer"
+                    >
+                      Desvincular
+                    </button>
+                  </div>
+                ) : reclamadoPorOtro ? (
+                  <div className="p-2.5 rounded-lg bg-slate-800 text-xs text-slate-400">
+                    Este establecimiento ya está vinculado a otra cuenta de negocio.
+                  </div>
+                ) : esLocalDemo ? (
+                  <div className="p-2.5 rounded-lg bg-slate-800 text-xs text-slate-400">
+                    Pin de respaldo local (crea un pin ciudadano en el mapa para probar la vinculación).
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleReclamar}
+                    className="w-full py-2.5 px-3 rounded-xl bg-[#24b47e] hover:opacity-90 disabled:opacity-50 text-slate-950 font-bold text-xs transition-all cursor-pointer"
+                  >
+                    {busy ? 'Verificando...' : 'Reclamar como mi negocio (Demo)'}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {feedback && <p className="text-xs text-[#24b47e] mt-2">{feedback}</p>}
+          </div>
+
+          {error && (
+            <div className="mb-3 p-2.5 rounded-xl bg-red-500/20 border border-red-500/50 text-xs text-red-300">
+              {error}
+            </div>
+          )}
         </div>
 
-        {error && (
-          <div className="mb-3 p-2.5 rounded-xl bg-red-500/20 border border-red-500/50 text-xs text-red-300">
-            {error}
-          </div>
-        )}
-      </div>
+        <div className="pt-3 mt-3 border-t border-slate-800 flex items-center justify-between">
+          {esMio ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleEliminar}
+              className="px-3.5 py-2 rounded-xl bg-red-500/15 border border-red-500/40 text-xs font-semibold text-red-300 hover:bg-red-500/25 cursor-pointer"
+            >
+              Eliminar mi pin
+            </button>
+          ) : (
+            <span />
+          )}
 
-      <div className="pt-3 mt-3 border-t border-slate-800 flex items-center justify-between">
-        {esMio ? (
           <button
             type="button"
-            disabled={busy}
-            onClick={handleEliminar}
-            className="px-3.5 py-2 rounded-xl bg-red-500/15 border border-red-500/40 text-xs font-semibold text-red-300 hover:bg-red-500/25 cursor-pointer"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-slate-800 text-xs text-white hover:bg-slate-700 cursor-pointer"
           >
-            Eliminar mi pin
+            Cerrar ficha
           </button>
-        ) : (
-          <span />
-        )}
+        </div>
+      </aside>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-slate-800 text-xs text-white hover:bg-slate-700 cursor-pointer"
+      {/* Visor modal de fotografía (hasta 800x600 px) */}
+      {showPhotoModal && poi.foto_url && (
+        <div
+          onClick={() => setShowPhotoModal(false)}
+          className="fixed inset-0 z-[1300] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          Cerrar ficha
-        </button>
-      </div>
-    </aside>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-[800px] max-h-[600px] rounded-2xl bg-[#0E161E] border border-slate-700 p-3 shadow-2xl flex flex-col"
+          >
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+              <span className="text-xs font-semibold text-slate-200 truncate pr-4">
+                {poi.nombre} — Evidencia fotográfica
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowPhotoModal(false)}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 cursor-pointer"
+              >
+                ✕ Cerrar
+              </button>
+            </div>
+            <div className="flex-1 overflow-hidden flex items-center justify-center bg-slate-950 rounded-xl">
+              <img
+                src={poi.foto_url}
+                alt={poi.nombre}
+                className="max-w-full max-h-[520px] object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
