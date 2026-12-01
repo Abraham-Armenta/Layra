@@ -89,3 +89,4 @@ def eliminar_poi_service(poi_id: str, user_id: str) -> dict:
 
     supabase.table("pois").delete().eq("id", poi_id).execute()
     return {"mensaje": "Pin eliminado correctamente", "id": poi_id}
+

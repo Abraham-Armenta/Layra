@@ -3,8 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from auth_routes import router as auth_router
 from poi_routes import router as poi_router
 from negocio_routes import router as negocio_router
+from sugerencias_routes import router as sugerencias_router
 
-app = FastAPI(title="Layra API - PPGIS Ensenada", version="1.1.0")
+app = FastAPI(title="Layra", version="0.1")
 
 app.add_middleware(
     CORSMiddleware,
@@ -17,7 +18,8 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(poi_router)
 app.include_router(negocio_router)
+app.include_router(sugerencias_router)
 
 @app.get("/", tags=["Estado"])
 def estado_servidor():
-    return {"status": "online", "servicio": "Layra Backend API"}
+    return {"status": "online", "servicio": "Este el es backend de Layra"}

@@ -4,10 +4,13 @@ import MapView from './components/MapView';
 import SearchBar from './components/SearchBar';
 import FilterPanel from './components/FilterPanel';
 import AuthPage from './components/AuthPage';
+import SugerenciasButton from './components/SugerenciasButton';
 import { CreatePoiDrawer, PoiDetailDrawer } from './components/PoiModals';
 import BusinessDrawer from './components/BusinessDrawer';
 import { obtenerTodosLosPines } from './services/poiService';
 import { cerrarSesion, obtenerUsuarioActual } from './services/authService';
+
+const CENTRO_ENSENADA = { lat: 31.8667, lng: -116.5964 };
 
 function LayraMapView({ user, onLogout }) {
   const [pois, setPois] = useState([]);
@@ -22,6 +25,7 @@ function LayraMapView({ user, onLogout }) {
   const [isAddingMode, setIsAddingMode] = useState(false);
   const [draftCoords, setDraftCoords] = useState(null);
   const [isBusinessDrawerOpen, setIsBusinessDrawerOpen] = useState(false);
+  const [refreshSugerenciasKey, setRefreshSugerenciasKey] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
@@ -73,6 +77,13 @@ function LayraMapView({ user, onLogout }) {
   const rolUsuario = (user?.rol || 'ciudadano').toLowerCase().trim();
   const esCiudadano = rolUsuario === 'ciudadano';
   const esNegocio = rolUsuario === 'negocio';
+
+  const coordsActuales = useMemo(() => {
+    if (selectedPoi?.lat != null && selectedPoi?.lng != null) {
+      return { lat: selectedPoi.lat, lng: selectedPoi.lng };
+    }
+    return CENTRO_ENSENADA;
+  }, [selectedPoi]);
 
   return (
     <div className="relative w-full h-screen overflow-hidden bg-[#0E161E]">
@@ -144,6 +155,23 @@ function LayraMapView({ user, onLogout }) {
             >
               <span>{isAddingMode || draftCoords ? '✕ Cancelar pin' : '+ Nuevo Pin'}</span>
             </button>
+          )}
+
+          {/* Botón Sugerencias ABC (se desbloquea a los 10 votos/likes) */}
+          {esCiudadano && (
+            <SugerenciasButton
+              key={refreshSugerenciasKey}
+              user={user}
+              coords={coordsActuales}
+              onSelectSugerencias={(listaSugerencias) => {
+                if (listaSugerencias.length > 0) {
+                  setDraftCoords(null);
+                  setIsAddingMode(false);
+                  setIsBusinessDrawerOpen(false);
+                  setSelectedPoi(listaSugerencias[0]);
+                }
+              }}
+            />
           )}
 
           {/* Botón Panel de Negocio (Exclusivo para Dueño de Negocio) */}
@@ -229,6 +257,7 @@ function LayraMapView({ user, onLogout }) {
               ? { ...prev, promedio_estrellas: promedio, total_votos: total }
               : prev
           );
+          setRefreshSugerenciasKey((k) => k + 1);
         }}
         onClaimUpdated={(poiId, nuevoNegocioId) => {
           setPois((prev) =>

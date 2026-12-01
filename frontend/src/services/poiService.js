@@ -221,3 +221,36 @@ export async function obtenerDashboardNegocio(userId) {
   }
   return data;
 }
+
+/**
+ * Consulta el estado de desbloqueo (10 likes/votos) y sugerencias ABC
+ */
+export async function obtenerSugerenciasAbc(userId, coords = null) {
+  if (!userId) {
+    return {
+      desbloqueado: false,
+      likes_actuales: 0,
+      likes_requeridos: 10,
+      restantes: 10,
+      sugerencias: [],
+    };
+  }
+
+  const params = new URLSearchParams();
+  if (coords?.lat != null && coords?.lng != null) {
+    params.set('lat', String(coords.lat));
+    params.set('lng', String(coords.lng));
+  }
+
+  const query = params.toString() ? `?${params.toString()}` : '';
+  const res = await fetch(
+    `${API_URL}/api/sugerencias/${encodeURIComponent(userId)}${query}`
+  );
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.detail || 'No se pudieron obtener las sugerencias.');
+  }
+
+  return data;
+}
