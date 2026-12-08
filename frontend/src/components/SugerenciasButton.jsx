@@ -63,12 +63,12 @@ export default function SugerenciasButton({ user, coords, onSelectSugerencias })
       <div className="flex items-center justify-between gap-2">
         <span>
           {cargando
-            ? 'Calculando ABC...'
+            ? 'Calculando...'
             : desbloqueado
-            ? 'Sugerencias (ABC)'
+            ? 'Boton Sugerencia'
             : `Sugerencias (${likes_actuales}/${likes_requeridos})`}
         </span>
-        <span>{desbloqueado ? '✓' : '🔒'}</span>
+        <span>{desbloqueado ? '(si)' : '(no)'}</span>
       </div>
       <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
         <div
