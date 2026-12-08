@@ -12,12 +12,10 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-def _factor_madurez_perfil(num_interacciones: int) -> float:
-    """
-    Escala gradualmente [0.15 .. 1.0] conforme el usuario acumula interacciones.
-    Con pocas interacciones el perfil pesa poco; va subiendo de a poco como en redes sociales.
-    """
-    return min(1.0, 0.15 + 0.085 * max(0, num_interacciones))
+def _factor_madurez_perfil(num_interacciones: int, meta_madurez: int = 30) -> float:
+    """Escala gradualmente [0.15 .. 1.0] a lo largo de 30 calificaciones."""
+    progreso = min(1.0, max(0, num_interacciones) / float(max(1, meta_madurez)))
+    return round(0.15 + 0.85 * progreso, 3)
 
 
 def _afinidad_tematica(
@@ -26,7 +24,6 @@ def _afinidad_tematica(
     preferred_tags: set,
     madurez: float,
 ) -> float:
-    """Calcula afinidad temática ponderada por la madurez del perfil del usuario."""
     if not preferred_types and not preferred_tags:
         return 0.35
 
@@ -35,7 +32,6 @@ def _afinidad_tematica(
     tag_base = min(len(tags & preferred_tags) * 0.25, 0.75)
     afinidad_cruda = min(1.0, 0.55 * tipo_base + 0.45 * tag_base)
 
-    # Mezcla gradual: con pocas interacciones se apoya más en una afinidad base neutra
     afinidad_base = 0.35
     return (1.0 - madurez) * afinidad_base + madurez * afinidad_cruda
 
@@ -49,13 +45,8 @@ def _objetivos_poi(
     voted_poi_ids: set,
     madurez: float,
 ) -> Tuple[float, float]:
-    """
-    Retorna (ganancia, novedad_afin) para un POI individual:
-      - ganancia: afinidad gradual + calidad + cercanía, penalizando ya votados.
-      - novedad_afin: baja saturación/aforo ponderada por afinidad temática.
-    """
     ya_votado = str(poi.get("id")) in voted_poi_ids
-    penalizacion_voto = -0.30 if ya_votado else 0.10
+    penalizacion_voto = -0.35 if ya_votado else 0.10
 
     afinidad = _afinidad_tematica(poi, preferred_types, preferred_tags, madurez)
     promedio = float(poi.get("promedio_estrellas") or 0.0)
@@ -81,7 +72,7 @@ def _objetivos_poi(
     aforo = str(poi.get("aforo") or "").lower()
     if aforo == "bajo":
         factor_aforo = 1.0
-    elif aforo == "medio":
+    elif aforo in ("medio", "moderado"):
         factor_aforo = 0.65
     elif aforo == "alto":
         factor_aforo = 0.15
@@ -100,22 +91,19 @@ def _evaluar_lista(
     lista_idx: List[int],
     scores_por_poi: List[Tuple[float, float]],
 ) -> Tuple[float, float]:
-    """Evalúa una lista candidata de POIs en (ganancia_promedio, novedad_afin_promedio)."""
     if not lista_idx:
         return 0.0, 0.0
+    k = len(lista_idx)
     g_sum = sum(scores_por_poi[i][0] for i in lista_idx)
     n_sum = sum(scores_por_poi[i][1] for i in lista_idx)
-    k = len(lista_idx)
     return g_sum / k, n_sum / k
 
 
 def _domina(a: Tuple[float, float], b: Tuple[float, float]) -> bool:
-    """Retorna True si `a` domina a `b` en maximización de ambos objetivos."""
     return (a[0] >= b[0] and a[1] >= b[1]) and (a[0] > b[0] or a[1] > b[1])
 
 
 def _frentes_no_dominados(valores: List[Tuple[float, float]]) -> List[List[int]]:
-    """Clasifica índices de población en frentes de Pareto (NSGA-II)."""
     n = len(valores)
     domina_a = [[] for _ in range(n)]
     contador_dominado = [0] * n
@@ -151,7 +139,6 @@ def _frentes_no_dominados(valores: List[Tuple[float, float]]) -> List[List[int]]
 def _distancia_hacinamiento(
     frente: List[int], valores: List[Tuple[float, float]]
 ) -> Dict[int, float]:
-    """Calcula crowding distance dentro de un frente."""
     dist = {i: 0.0 for i in frente}
     if len(frente) <= 2:
         for i in frente:
@@ -168,9 +155,7 @@ def _distancia_hacinamiento(
         if rango == 0:
             continue
         for k in range(1, len(orden) - 1):
-            prev_v = valores[orden[k - 1]][m]
-            next_v = valores[orden[k + 1]][m]
-            dist[orden[k]] += (next_v - prev_v) / rango
+            dist[orden[k]] += (valores[orden[k + 1]][m] - valores[orden[k - 1]][m]) / rango
 
     return dist
 
@@ -179,7 +164,6 @@ def _hipervolumen_2d(
     puntos: List[Tuple[float, float]],
     ref: Tuple[float, float] = (-1.0, -1.0),
 ) -> float:
-    """Calcula hipervolumen exacto en 2D (maximización) respecto a un punto de referencia."""
     validos = [p for p in puntos if p[0] > ref[0] and p[1] > ref[1]]
     if not validos:
         return 0.0
@@ -202,7 +186,9 @@ def ejecutar_hp_moea_sugerencias(
     preferred_types: Optional[set] = None,
     preferred_tags: Optional[set] = None,
     voted_poi_ids: Optional[set] = None,
-    top_n: int = 4,
+    excluir_ids: Optional[set] = None,
+    paso_scroll: int = 0,
+    top_n: int = 6,
     poblacion_size: int = 24,
     generaciones: int = 40,
     transicion_sms: int = 20,
@@ -219,20 +205,26 @@ def ejecutar_hp_moea_sugerencias(
     pref_types = preferred_types or set()
     pref_tags = preferred_tags or set()
     voted_ids = voted_poi_ids or set()
+    excluidos = excluir_ids or set()
+
+    # Filtrar los ya vistos en el scroll actual si quedan suficientes opciones
+    candidatos = [p for p in pois if str(p.get("id")) not in excluidos]
+    if len(candidatos) < min(top_n, len(pois)):
+        candidatos = list(pois)
 
     num_interacciones = max(int(total_likes_usuario or 0), len(voted_ids))
-    madurez = _factor_madurez_perfil(num_interacciones)
+    madurez = _factor_madurez_perfil(num_interacciones, meta_madurez=30)
 
-    k_lista = min(top_n, len(pois))
-    rng = random.Random(42 + num_interacciones)
+    k_lista = min(top_n, len(candidatos))
+    rng = random.Random()  # Sin semilla fija para permitir variedad real al scrollear
 
     scores_por_poi = [
         _objetivos_poi(
             poi, user_lat, user_lng, pref_types, pref_tags, voted_ids, madurez
         )
-        for poi in pois
+        for poi in candidatos
     ]
-    todos_indices = list(range(len(pois)))
+    todos_indices = list(range(len(candidatos)))
 
     def crear_individuo() -> List[int]:
         return rng.sample(todos_indices, k_lista)
@@ -307,11 +299,14 @@ def ejecutar_hp_moea_sugerencias(
     frentes_final = _frentes_no_dominados(valores_final)
     primer_frente = frentes_final[0] if frentes_final else list(range(len(poblacion)))
 
-    mejor_ind_idx = max(
+    # Rotar entre las soluciones no dominadas del primer frente en cada clic (estilo TikTok)
+    frente_ordenado = sorted(
         primer_frente,
         key=lambda idx: valores_final[idx][0] + valores_final[idx][1],
+        reverse=True,
     )
-    lista_ganadora = poblacion[mejor_ind_idx]
+    elegido_idx = frente_ordenado[paso_scroll % len(frente_ordenado)]
+    lista_ganadora = poblacion[elegido_idx]
 
     pois_ordenados = sorted(
         lista_ganadora,
@@ -319,13 +314,18 @@ def ejecutar_hp_moea_sugerencias(
         reverse=True,
     )
 
+    # Rotar también el primer elemento de la lista según paso_scroll para que cada clic salte a un pin distinto
+    if len(pois_ordenados) > 1 and paso_scroll > 0:
+        desplazamiento = paso_scroll % len(pois_ordenados)
+        pois_ordenados = pois_ordenados[desplazamiento:] + pois_ordenados[:desplazamiento]
+
     sugerencias = []
     for idx in pois_ordenados:
-        poi = pois[idx]
+        poi = candidatos[idx]
         gan, nov = scores_por_poi[idx]
         aforo = poi.get("aforo") or "Sin dato"
         motivo = (
-            f"HP-MOEA · Aforo {aforo}"
+            f"Aforo {aforo}"
             + (f" · {poi.get('tipo')}" if poi.get("tipo") else "")
         )
         score_total = round(gan + nov, 3)
@@ -340,13 +340,19 @@ def ejecutar_hp_moea_sugerencias(
 
     return {
         "desbloqueado": True,
-        "likes_actuales": total_likes_usuario,
+        "likes_actuales": num_interacciones,
         "likes_requeridos": 0,
         "restantes": 0,
+        "progreso_perfil": {
+            "calificaciones": num_interacciones,
+            "meta_madurez": 30,
+            "madurez_porcentaje": round(madurez * 100, 1),
+            "tipos_preferidos": sorted(list(pref_types)),
+            "etiquetas_preferidas": sorted(list(pref_tags)),
+        },
         "sugerencias": sugerencias,
     }
 
 
 def ejecutar_abc_sugerencias(*args, **kwargs) -> Dict[str, Any]:
-    """Alias de compatibilidad para rutas/servicios que aún invoquen el nombre anterior."""
     return ejecutar_hp_moea_sugerencias(*args, **kwargs)
